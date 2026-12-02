@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Secrets / local config
+.env
+storage_state*.json
+
+# Test artifacts
+allure-results/
+test-results/
+playwright-report/
+screenshots/
+traces/
+logs/
+
+# Assignment brief (not part of the solution)
+*.docx
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
