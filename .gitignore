@@ -18,6 +18,9 @@ screenshots/
 traces/
 logs/
 
+# Local Claude Code rules
+CLAUDE.md
+
 # Assignment brief (not part of the solution)
 *.docx
 
