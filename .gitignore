@@ -6,6 +6,9 @@ venv/
 *.egg-info/
 .pytest_cache/
 
+# Node (Allure 3 report tooling)
+node_modules/
+
 # Secrets / local config
 .env
 storage_state*.json
