@@ -8,7 +8,8 @@ from typing import Any
 import yaml
 
 from config.paths import DATA_DIR
-from ebay.models.scenario import CENT, ShoppingScenario
+from ebay.models.scenario import ShoppingScenario
+from ebay.utils.money import CENT, to_decimal
 
 logger = logging.getLogger(__name__)
 
@@ -63,8 +64,9 @@ def load_scenarios(path: Path = SCENARIOS_FILE) -> list[ShoppingScenario]:
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
             raise DataFileError(f"{path}: scenario #{index + 1} must be a mapping")
+        label = str(entry.get("name", f"#{index + 1}"))
         try:
-            prepared = _round_price_to_cents(_convert_numeric_text(entry, index), index)
+            prepared = _round_price_to_cents(_convert_numeric_text(entry, label), label)
             scenarios.append(ShoppingScenario(**prepared))
         except (TypeError, ValueError) as error:
             raise DataFileError(f"{path}: scenario #{index + 1} is invalid: {error}") from error
@@ -76,13 +78,13 @@ def load_scenarios(path: Path = SCENARIOS_FILE) -> list[ShoppingScenario]:
     return scenarios
 
 
-def _convert_numeric_text(entry: dict[str, Any], index: int) -> dict[str, Any]:
+def _convert_numeric_text(entry: dict[str, Any], label: str) -> dict[str, Any]:
     """Return a copy of ``entry`` with numeric fields given as text converted to numbers.
 
     Values that do not convert are left unchanged, so the model reports them.
+    ``label`` names the scenario in the warning.
     """
     converted = dict(entry)
-    label = entry.get("name", f"#{index + 1}")
     for field, target in _NUMERIC_FIELDS.items():
         value = converted.get(field)
         if not isinstance(value, str):
@@ -98,24 +100,21 @@ def _convert_numeric_text(entry: dict[str, Any], index: int) -> dict[str, Any]:
     return converted
 
 
-def _round_price_to_cents(entry: dict[str, Any], index: int) -> dict[str, Any]:
+def _round_price_to_cents(entry: dict[str, Any], label: str) -> dict[str, Any]:
     """Return a copy of ``entry`` with a finite ``max_price`` rounded down to whole cents.
 
     Values that are not numbers, not finite, or too large to round are left
-    unchanged, so the model reports them.
+    unchanged, so the model reports them. ``label`` names the scenario in the warning.
     """
     value = entry.get("max_price")
-    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
-        return entry
-    price = value if isinstance(value, Decimal) else Decimal(str(value))
-    if not price.is_finite() or price.as_tuple().exponent >= -2:
+    price = to_decimal(value)
+    if price is None or not price.is_finite() or price.as_tuple().exponent >= -2:
         return entry
 
     try:
         rounded = price.quantize(CENT, rounding=ROUND_DOWN)
     except InvalidOperation:
         return entry
-    label = entry.get("name", f"#{index + 1}")
     logger.warning(
         "scenario %r: max_price %s has more than 2 decimal places, rounded down to %s",
         label, value, rounded,
