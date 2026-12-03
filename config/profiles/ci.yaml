@@ -1,5 +1,7 @@
-# CI runner: no window, more patient timeouts, fewer result pages.
-headless: true
+# CI runner: more patient timeouts, fewer result pages.
+# Headed on purpose: eBay answers a headless browser with 403. CI runs the tests
+# under a virtual display (xvfb-run), so there is no visible window.
+headless: false
 slow_mo: 0
 timeout_ms: 20000
 navigation_timeout_ms: 45000
