@@ -1,5 +1,6 @@
 """Load data-driven test input from YAML files under ``data/``."""
 
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -7,11 +8,16 @@ import yaml
 
 from ebay.models.scenario import ShoppingScenario
 
+logger = logging.getLogger(__name__)
+
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 """Folder that holds the test data files."""
 
 SCENARIOS_FILE = DATA_DIR / "shopping_scenarios.yaml"
 """Default file of shopping scenarios."""
+
+_NUMERIC_FIELDS: dict[str, type] = {"max_price": float, "limit": int}
+"""Scenario fields that may arrive as text and their target types."""
 
 
 class DataFileError(Exception):
@@ -23,6 +29,12 @@ def load_scenarios(path: Path = SCENARIOS_FILE) -> list[ShoppingScenario]:
 
     The file must have a top-level ``scenarios`` list. Each entry has ``name``,
     ``query``, ``max_price`` and an optional ``limit``.
+
+    Numbers written as text are converted before validation, and each conversion
+    is logged as a warning: ``max_price: '29.99'`` becomes ``29.99`` and
+    ``limit: '5'`` becomes ``5``. Text that is not a valid number for its field,
+    such as ``'abc'`` or ``limit: '2.5'``, is passed on unchanged and rejected by
+    :class:`ShoppingScenario`.
 
     Args:
         path: YAML file to read.
@@ -47,7 +59,7 @@ def load_scenarios(path: Path = SCENARIOS_FILE) -> list[ShoppingScenario]:
         if not isinstance(entry, dict):
             raise DataFileError(f"{path}: scenario #{index + 1} must be a mapping")
         try:
-            scenarios.append(ShoppingScenario(**entry))
+            scenarios.append(ShoppingScenario(**_convert_numeric_text(entry, index)))
         except (TypeError, ValueError) as error:
             raise DataFileError(f"{path}: scenario #{index + 1} is invalid: {error}") from error
 
@@ -56,6 +68,28 @@ def load_scenarios(path: Path = SCENARIOS_FILE) -> list[ShoppingScenario]:
     if duplicates:
         raise DataFileError(f"{path}: duplicate scenario names {duplicates}")
     return scenarios
+
+
+def _convert_numeric_text(entry: dict[str, Any], index: int) -> dict[str, Any]:
+    """Return a copy of ``entry`` with numeric fields given as text converted to numbers.
+
+    Values that do not convert are left unchanged, so the model reports them.
+    """
+    converted = dict(entry)
+    label = entry.get("name", f"#{index + 1}")
+    for field, target in _NUMERIC_FIELDS.items():
+        value = converted.get(field)
+        if not isinstance(value, str):
+            continue
+        try:
+            number = target(value.strip())
+        except ValueError:
+            continue
+        logger.warning(
+            "scenario %r: %s given as text %r, converted to %r", label, field, value, number
+        )
+        converted[field] = number
+    return converted
 
 
 def _read_yaml(path: Path) -> dict[str, Any]:

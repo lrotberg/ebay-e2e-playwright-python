@@ -6,6 +6,8 @@
 #   max_price  a price: any positive number, cents allowed (220, 29.99).
 #              It is the price cap per item and the per-item budget for the cart check.
 #   limit      a count: a whole number of at least 1 (no decimals). Optional, default 5.
+#
+# Numbers written as text ('220', '5') are converted, with a warning in the log.
 scenarios:
   - name: shoes-under-220
     query: shoes
