@@ -3,11 +3,15 @@
 # Fields:
 #   name       unique text, used as the test id
 #   query      text typed into the eBay search box
-#   max_price  a price: any positive number, cents allowed (220, 29.99).
-#              It is the price cap per item and the per-item budget for the cart check.
+#   max_price  a price in whole cents (USD): at least 0.01, at most 2 decimal places
+#              (220, 29.99). It is the price cap per item and the per-item budget
+#              for the cart check.
 #   limit      a count: a whole number of at least 1 (no decimals). Optional, default 5.
 #
-# Numbers written as text ('220', '5') are converted, with a warning in the log.
+# Lenient input is accepted with a warning in the log:
+#   - numbers written as text ('220', '5') are converted;
+#   - a max_price with more than 2 decimal places is rounded down to cents
+#     (20.123456789 -> 20.12). If that leaves less than 0.01, it is rejected.
 scenarios:
   - name: shoes-under-220
     query: shoes

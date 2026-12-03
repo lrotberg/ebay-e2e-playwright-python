@@ -1,12 +1,13 @@
 """Load data-driven test input from YAML files under ``data/``."""
 
 import logging
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from ebay.models.scenario import ShoppingScenario
+from ebay.models.scenario import CENT, ShoppingScenario
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +17,7 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 SCENARIOS_FILE = DATA_DIR / "shopping_scenarios.yaml"
 """Default file of shopping scenarios."""
 
-_NUMERIC_FIELDS: dict[str, type] = {"max_price": float, "limit": int}
+_NUMERIC_FIELDS: dict[str, type] = {"max_price": Decimal, "limit": int}
 """Scenario fields that may arrive as text and their target types."""
 
 
@@ -30,11 +31,17 @@ def load_scenarios(path: Path = SCENARIOS_FILE) -> list[ShoppingScenario]:
     The file must have a top-level ``scenarios`` list. Each entry has ``name``,
     ``query``, ``max_price`` and an optional ``limit``.
 
-    Numbers written as text are converted before validation, and each conversion
-    is logged as a warning: ``max_price: '29.99'`` becomes ``29.99`` and
-    ``limit: '5'`` becomes ``5``. Text that is not a valid number for its field,
-    such as ``'abc'`` or ``limit: '2.5'``, is passed on unchanged and rejected by
-    :class:`ShoppingScenario`.
+    Before validation, two lenient conversions are applied, each logged as a warning:
+
+    - Numbers written as text are converted: ``max_price: '29.99'`` becomes
+      ``Decimal("29.99")`` and ``limit: '5'`` becomes ``5``. Text that is not a
+      valid number for its field, such as ``'abc'`` or ``limit: '2.5'``, is passed
+      on unchanged and rejected by :class:`ShoppingScenario`.
+    - A ``max_price`` with more than 2 decimal places is rounded **down** to whole
+      cents: ``20.123456789`` becomes ``20.12``. Rounding down changes nothing in
+      practice: a price in whole cents is at or under ``20.123…`` exactly when it
+      is at or under ``20.12``. A value that rounds down below ``0.01``, such as
+      ``0.001``, is then rejected by the model.
 
     Args:
         path: YAML file to read.
@@ -59,7 +66,8 @@ def load_scenarios(path: Path = SCENARIOS_FILE) -> list[ShoppingScenario]:
         if not isinstance(entry, dict):
             raise DataFileError(f"{path}: scenario #{index + 1} must be a mapping")
         try:
-            scenarios.append(ShoppingScenario(**_convert_numeric_text(entry, index)))
+            prepared = _round_price_to_cents(_convert_numeric_text(entry, index), index)
+            scenarios.append(ShoppingScenario(**prepared))
         except (TypeError, ValueError) as error:
             raise DataFileError(f"{path}: scenario #{index + 1} is invalid: {error}") from error
 
@@ -83,13 +91,38 @@ def _convert_numeric_text(entry: dict[str, Any], index: int) -> dict[str, Any]:
             continue
         try:
             number = target(value.strip())
-        except ValueError:
+        except (ValueError, InvalidOperation):
             continue
         logger.warning(
-            "scenario %r: %s given as text %r, converted to %r", label, field, value, number
+            "scenario %r: %s given as text %r, converted to %s", label, field, value, number
         )
         converted[field] = number
     return converted
+
+
+def _round_price_to_cents(entry: dict[str, Any], index: int) -> dict[str, Any]:
+    """Return a copy of ``entry`` with a finite ``max_price`` rounded down to whole cents.
+
+    Values that are not numbers, not finite, or too large to round are left
+    unchanged, so the model reports them.
+    """
+    value = entry.get("max_price")
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return entry
+    price = value if isinstance(value, Decimal) else Decimal(str(value))
+    if not price.is_finite() or price.as_tuple().exponent >= -2:
+        return entry
+
+    try:
+        rounded = price.quantize(CENT, rounding=ROUND_DOWN)
+    except InvalidOperation:
+        return entry
+    label = entry.get("name", f"#{index + 1}")
+    logger.warning(
+        "scenario %r: max_price %s has more than 2 decimal places, rounded down to %s",
+        label, value, rounded,
+    )
+    return {**entry, "max_price": rounded}
 
 
 def _read_yaml(path: Path) -> dict[str, Any]:
