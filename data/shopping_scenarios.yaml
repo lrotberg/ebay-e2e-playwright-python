@@ -1,5 +1,11 @@
 # Each scenario runs the full flow once: search, add to cart, check the cart total.
-# max_price is the price cap per item and the per-item budget for the cart check.
+#
+# Fields:
+#   name       unique text, used as the test id
+#   query      text typed into the eBay search box
+#   max_price  a price: any positive number, cents allowed (220, 29.99).
+#              It is the price cap per item and the per-item budget for the cart check.
+#   limit      a count: a whole number of at least 1 (no decimals). Optional, default 5.
 scenarios:
   - name: shoes-under-220
     query: shoes

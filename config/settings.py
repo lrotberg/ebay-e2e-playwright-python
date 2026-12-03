@@ -74,7 +74,8 @@ class Settings:
     log_level: str = "INFO"
 
     def __post_init__(self) -> None:
-        """Reject values that would make a run meaningless."""
+        """Normalize the log level to upper case, then reject values that would make a run meaningless."""
+        object.__setattr__(self, "log_level", self.log_level.upper())
         for name in ("timeout_ms", "navigation_timeout_ms", "viewport_width", "viewport_height", "max_pages"):
             if getattr(self, name) <= 0:
                 raise SettingsError(f"{name} must be positive, got {getattr(self, name)}")
@@ -160,7 +161,7 @@ def _coerce(name: str, value: Any, target: type) -> Any:
         raise SettingsError(f"{name} must be a boolean, got {value!r}")
 
     if target is int:
-        if isinstance(value, bool):
+        if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
             raise SettingsError(f"{name} must be an integer, got {value!r}")
         try:
             return int(value)
