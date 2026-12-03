@@ -6,6 +6,9 @@ venv/
 *.egg-info/
 .pytest_cache/
 
+# Node (Allure 3 report tooling)
+node_modules/
+
 # Secrets / local config
 .env
 storage_state*.json
@@ -17,6 +20,9 @@ playwright-report/
 screenshots/
 traces/
 logs/
+
+# Local Claude Code rules
+CLAUDE.md
 
 # Assignment brief (not part of the solution)
 *.docx
