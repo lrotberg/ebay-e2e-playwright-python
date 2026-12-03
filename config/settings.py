@@ -17,17 +17,12 @@ Code must never branch on the profile name.
 import os
 from dataclasses import dataclass, fields
 from functools import cache
-from pathlib import Path
 from typing import Any, get_type_hints
 
 import yaml
 from dotenv import load_dotenv
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-"""Absolute path of the repository root."""
-
-PROFILES_DIR = PROJECT_ROOT / "config" / "profiles"
-"""Folder that holds one ``<name>.yaml`` file per profile."""
+from config.paths import PROFILES_DIR, PROJECT_ROOT
 
 DEFAULT_PROFILE = "local"
 """Profile used when ``TEST_PROFILE`` is not set."""

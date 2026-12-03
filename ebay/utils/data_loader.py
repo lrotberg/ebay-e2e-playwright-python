@@ -7,12 +7,10 @@ from typing import Any
 
 import yaml
 
+from config.paths import DATA_DIR
 from ebay.models.scenario import CENT, ShoppingScenario
 
 logger = logging.getLogger(__name__)
-
-DATA_DIR = Path(__file__).resolve().parents[2] / "data"
-"""Folder that holds the test data files."""
 
 SCENARIOS_FILE = DATA_DIR / "shopping_scenarios.yaml"
 """Default file of shopping scenarios."""

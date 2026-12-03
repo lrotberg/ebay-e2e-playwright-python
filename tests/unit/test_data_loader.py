@@ -10,10 +10,11 @@ import pytest
 
 from ebay.models.scenario import ShoppingScenario
 from ebay.utils.data_loader import SCENARIOS_FILE, DataFileError, load_scenarios
+from ebay.utils.data_loader import logger as loader_logger
 
 pytestmark = [pytest.mark.unit, allure.feature("Data loader")]
 
-LOGGER_NAME = "ebay.utils.data_loader"
+LOGGER_NAME = loader_logger.name
 
 
 def write_yaml(tmp_path: Path, text: str) -> Path:
