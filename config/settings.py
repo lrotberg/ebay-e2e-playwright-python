@@ -24,6 +24,9 @@ from dotenv import load_dotenv
 
 from config.paths import PROFILES_DIR, PROJECT_ROOT
 
+PROFILE_ENV_VAR = "TEST_PROFILE"
+"""Environment variable that selects the profile."""
+
 DEFAULT_PROFILE = "local"
 """Profile used when ``TEST_PROFILE`` is not set."""
 
@@ -80,6 +83,19 @@ class Settings:
             raise SettingsError(f"log_level must be one of {sorted(_LOG_LEVELS)}, got {self.log_level!r}")
 
 
+SETTING_ENV_VARS: dict[str, str] = {
+    field.name: field.name.upper() for field in fields(Settings) if field.name != "profile"
+}
+"""Every setting a profile or the environment can set, mapped to the variable that overrides it.
+
+``profile`` is not listed: it is chosen by :data:`PROFILE_ENV_VAR`, not set as a value.
+
+Example:
+    >>> SETTING_ENV_VARS["max_pages"]
+    'MAX_PAGES'
+"""
+
+
 def load_settings(profile: str | None = None) -> Settings:
     """Build settings from the profile file, ``.env`` and environment variables.
 
@@ -91,27 +107,25 @@ def load_settings(profile: str | None = None) -> Settings:
         The resolved, validated settings.
 
     Raises:
-        SettingsError: When the profile file is missing, contains an unknown key,
-            or a value cannot be converted to the setting's type.
+        SettingsError: When the profile file is missing, is not valid YAML, contains
+            an unknown key, or a value cannot be converted to the setting's type.
 
     Example:
         >>> load_settings("ci").max_pages
         3
     """
     load_dotenv(PROJECT_ROOT / ".env", override=False)
-    name = profile or os.getenv("TEST_PROFILE") or DEFAULT_PROFILE
+    name = profile or os.getenv(PROFILE_ENV_VAR) or DEFAULT_PROFILE
     profile_values = _read_profile(name)
 
     types = get_type_hints(Settings)
     values: dict[str, Any] = {"profile": name}
-    for field in fields(Settings):
-        if field.name == "profile":
-            continue
-        env_value = os.getenv(field.name.upper())
+    for setting, env_var in SETTING_ENV_VARS.items():
+        env_value = os.getenv(env_var)
         if env_value is not None:
-            values[field.name] = _coerce(field.name, env_value, types[field.name])
-        elif field.name in profile_values:
-            values[field.name] = _coerce(field.name, profile_values[field.name], types[field.name])
+            values[setting] = _coerce(setting, env_value, types[setting])
+        elif setting in profile_values:
+            values[setting] = _coerce(setting, profile_values[setting], types[setting])
     return Settings(**values)
 
 
@@ -132,12 +146,14 @@ def _read_profile(name: str) -> dict[str, Any]:
         available = sorted(p.stem for p in PROFILES_DIR.glob("*.yaml"))
         raise SettingsError(f"Profile {name!r} not found at {path}. Available: {available}")
 
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as error:
+        raise SettingsError(f"Profile {path} is not valid YAML: {error}") from error
     if not isinstance(data, dict):
         raise SettingsError(f"Profile {path} must be a mapping of setting names to values")
 
-    known = {field.name for field in fields(Settings)} - {"profile"}
-    unknown = set(data) - known
+    unknown = set(data) - SETTING_ENV_VARS.keys()
     if unknown:
         raise SettingsError(f"Unknown keys in {path}: {sorted(unknown)}")
     return data

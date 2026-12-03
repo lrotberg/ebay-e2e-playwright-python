@@ -1,7 +1,6 @@
 """Unit tests for load_settings: layering of profile, ``.env`` and environment, and rejected values."""
 
 from collections.abc import Callable
-from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
@@ -10,11 +9,11 @@ import pytest
 import yaml
 
 import config.settings as settings_module
-from config.settings import Settings, SettingsError, load_settings
+from config.settings import PROFILE_ENV_VAR, SETTING_ENV_VARS, Settings, SettingsError, load_settings
 
 pytestmark = [pytest.mark.unit, allure.feature("Settings")]
 
-ENV_NAMES = [field.name.upper() for field in fields(Settings) if field.name != "profile"] + ["TEST_PROFILE"]
+ENV_NAMES = [*SETTING_ENV_VARS.values(), PROFILE_ENV_VAR]
 REAL_PROFILES_DIR = settings_module.PROFILES_DIR
 
 
@@ -140,6 +139,7 @@ def test_invalid_environment_value_is_rejected(
 @pytest.mark.parametrize(
     ("text", "message"),
     [
+        pytest.param("headless: [\n", "not valid YAML", id="broken-yaml"),
         pytest.param("colour: red\n", "Unknown keys", id="unknown-key"),
         pytest.param("timeout_ms: 1.5\n", "must be an integer", id="integer-decimal"),
         pytest.param("headless: maybe\n", "must be a boolean", id="boolean-unknown-word"),
