@@ -230,3 +230,8 @@ Every branch adds its own decisions to this file in the same pull request.
 - **Readable in the report:** a full-page image is too small to read without zooming, so the cart step attaches three things: "Cart summary" (a screenshot of the order summary box alone), "Cart check" (text: each item's full title and price, then the totals, budget and result), and "Cart (full page)" as the complete record.
 - **Ship-to popup:** a click on its X during the opening animation can be lost, so the handler clicks again while it stays open, up to 3 times.
 - **Also:** Allure writes step arguments with `repr()` (`'shoes'`, `Decimal('220.00')`), so steps with amounts build their titles with f-strings.
+
+### 28. The E2E scenarios are the default run; unit and smoke tests check the code
+- **Raised by:** Lior: "The unit tests (and the smoke test) are there to check the code; the tests we were asked for are the E2E tests", and that should be the default.
+- **Decision:** the smoke test gets its own `smoke` marker, so `e2e` means only the requested scenarios. `npm test` runs `-m e2e`; `npm run test:all` runs everything. The README states the purpose of each kind and the run time (about 5 minutes for E2E, about 2 seconds for unit).
+- **Rejected:** `-m e2e` in pytest's `addopts`: then `pytest tests/unit` would quietly select nothing.
