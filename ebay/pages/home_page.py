@@ -31,7 +31,7 @@ class HomePage(BasePage):
         self.page.goto("/")
         return self
 
-    @allure.step('Search for "{query}"')
+    @allure.step("Search for {query}")
     def search(self, query: str) -> SearchResultsPage:
         """Type ``query`` into the search box and submit it.
 

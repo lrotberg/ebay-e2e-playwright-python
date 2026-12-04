@@ -31,7 +31,6 @@ class SearchService:
         self.page = page
         self.max_pages = max_pages
 
-    @allure.step('Search "{query}" for up to {limit} items at or under {max_price}')
     def search_items_by_name_under_price(
         self, query: str, max_price: Decimal | int | float, limit: int = 5, exact_match: bool = True
     ) -> list[str]:
@@ -61,7 +60,12 @@ class SearchService:
         if cap is None:
             raise ValueError(f"max_price must be a number, got {max_price!r}")
         collector = ItemCollector(cap, limit)
+        with allure.step(f"Search {query!r} for up to {limit} items at or under {cap}"):
+            return self._collect(query, collector, exact_match)
 
+    def _collect(self, query: str, collector: ItemCollector, exact_match: bool) -> list[str]:
+        """Run the search and feed every result card to ``collector`` until it is full or the pages run out."""
+        cap = collector.max_price
         results = HomePage(self.page).open().search(query)
         results.show_buy_it_now_only()
         if results.has_price_filter():
@@ -81,6 +85,6 @@ class SearchService:
                 break
             results.go_to_next_page()
 
-        logger.info("collected %d of %d items for %r, currency %s", len(collector.urls), limit, query, collector.currency or "none seen")
+        logger.info("collected %d of %d items for %r, currency %s", len(collector.urls), collector.limit, query, collector.currency or "none seen")
         allure.attach("\n".join(collector.urls) or "(none)", name="Collected item URLs", attachment_type=allure.attachment_type.TEXT)
         return collector.urls

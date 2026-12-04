@@ -205,3 +205,28 @@ Every branch adds its own decisions to this file in the same pull request.
 - **Raised by:** Claude, from failed runs: about 1 run in 2 failed on the price filter click.
 - **Decision:** eBay opens an "Are you shipping to…?" modal at random moments, and it catches every click. `ShipToDialog` registers `page.add_locator_handler`, which closes it before any action it blocks. `HomePage.open()` arms it, since every flow starts there. Afterwards, 3 runs in a row passed (15 of 15 tests).
 - **Rejected:** retrying failed steps (hides the cause); confirming the address (changes eBay's shipping state for the rest of the run).
+
+### 24. The cart check compares the items total, not eBay's Subtotal
+- **Raised by:** Lior: "The limit is per item, not for the whole cart, so it should be the sum of the items only (no shipping or taxes) times the limit."
+- **Decision:** `assert_cart_total_not_exceeds` compares the cart's "Item (n)" row (`data-test-id='ITEM_TOTAL'`) with `budget_per_item × items_count`. Shipping and eBay's Subtotal are logged only. The cart must also hold `items_count` items.
+- **Why:** eBay's Subtotal adds shipping and subtracts discounts, and the search never capped shipping. In one run 3 mice cost ILS 67.61 against a budget of ILS 90, but shipping took the Subtotal to ILS 118.29.
+
+### 25. Item page: variants through their pickers, the add confirmed by eBay's dialog
+- **Raised by:** Claude, from exploring the live site.
+- **Decision:**
+  - Each variant picker (`button[@aria-haspopup='listbox']`) names its option list in `aria-controls`. A random available option is chosen, one picker at a time, since a colour can limit the sizes.
+  - Add to cart is found by its address (eBay's `/sc/add` endpoint). The add counts as done only when the dialog's "See in cart" link appears: leaving earlier lost 2 of 3 items in a test.
+  - After each item the flow opens the results page by its address; choosing a variant can add a history entry, so Back may stay on the item.
+  - An item eBay will not sell is skipped with a warning and a screenshot; the cart check then uses the number actually added.
+- **Rejected:** setting the hidden native `<select>` behind each picker (not tried): a user never touches it, so it may skip the scripts eBay runs on a choice.
+
+### 26. Authentication is a guest stub behind an interface
+- **Raised by:** the brief asks for a stub.
+- **Decision:** `Authenticator` is an abstract class; `GuestAuthenticator` only logs. The flow test takes it from a fixture, so a real sign-in can replace it without changing the services or the tests.
+
+### 27. The browser opens maximized; the cart screenshot covers the whole page
+- **Raised by:** Lior: "Make the browser always open in full screen"; the cart screenshot showed only 2 of 5 items; then "the full-page image is hard to read, is there a better way that stays in the report?"
+- **Decision:** Chromium starts with `--start-maximized` and the context uses `no_viewport`, so the page takes the window's size; the fixed `viewport_width`/`viewport_height` settings are removed. The cart screenshot is full-page. CI must give `xvfb-run` a large screen (for example `-screen 0 1920x1080x24`), since its default is 640×480.
+- **Readable in the report:** a full-page image is too small to read without zooming, so the cart step attaches three things: "Cart summary" (a screenshot of the order summary box alone), "Cart check" (text: each item's full title and price, then the totals, budget and result), and "Cart (full page)" as the complete record.
+- **Ship-to popup:** a click on its X during the opening animation can be lost, so the handler clicks again while it stays open, up to 3 times.
+- **Also:** Allure writes step arguments with `repr()` (`'shoes'`, `Decimal('220.00')`), so steps with amounts build their titles with f-strings.
