@@ -98,7 +98,19 @@ Every branch adds its own decisions to this file in the same pull request.
 
 ## Test harness
 
-### 15. Failure screenshot and trace are attached by a report hook, not by a fixture
+### 15. The browser always runs headed; CI uses a virtual display
+- **Raised by:** Claude proposal, after checking the browser setup showed that eBay blocks headless Chromium. Lior chose this option.
+- **Decision:** both profiles set `headless: false`. CI will run pytest under `xvfb-run`, a virtual display, so no window is needed. The `headless` setting stays, for a site that allows headless browsers.
+- **Why:** eBay answered every headless setup we tried with 403 (the default headless shell, full Chromium through `channel="chromium"`, and a normal desktop user agent) and the headed browser with 200. Running headed everywhere keeps one behaviour for local runs and CI, as decision 6 requires.
+- **Rejected:** working around eBay's bot detection (stealth plugins, faked browser fingerprints), which is fragile and not what this assignment tests; and a CI-only code path, which decision 6 rules out.
+
+### 16. One known warning from pytest-playwright is filtered by its exact text
+- **Raised by:** Claude proposal.
+- **Decision:** `pyproject.toml` ignores only the `PytestRemovedIn10Warning` whose message starts with "Session-scoped fixtures defined as instance methods are deprecated". A comment next to it says to remove it once the plugin is fixed.
+- **Why:** pytest-playwright 0.10.0 defines its `base_url` fixture in a way pytest 9.2 deprecates. The warning is not about our code, yet it appeared on every browser test run, where it would bury warnings that matter. Matching the exact text and category means every other warning still shows.
+- **Rejected:** turning off warnings in general.
+
+### 17. Failure screenshot and trace are attached by a report hook, not by a fixture
 - **Raised by:** Lior: "Does that mean the trace doesn't appear in the Allure report on failure?" Using a hook rather than a fixture: Claude proposal, from what step 2 turned up.
 - **Decision:** pytest-playwright keeps a screenshot and a trace only for failed tests (`--screenshot=only-on-failure`, `--tracing=retain-on-failure`). A `pytest_runtest_makereport` hook in `tests/conftest.py` attaches both to the Allure report. The trace is attached with Allure 3's Playwright trace type, so the report opens it in the Playwright trace viewer.
 - **Why:** the plan was to attach the files when a fixture closes. But pytest-playwright moves them into `test-results/` only while it writes the test's last report, after every fixture has closed, so a fixture would find nothing. The hook runs right after that point and reads the file list the plugin publishes for reporters, so it never has to guess a path.
