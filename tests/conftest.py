@@ -3,14 +3,58 @@
 pytest-playwright provides the ``browser``, ``context`` and ``page`` fixtures. The
 fixtures here feed them the active profile's settings, so every test gets the same
 locale, viewport, timeouts and headed or headless mode.
+
+When a browser test fails, pytest-playwright keeps a screenshot and a trace
+(``--screenshot=only-on-failure`` and ``--tracing=retain-on-failure`` in
+``pyproject.toml``), and :func:`pytest_runtest_makereport` attaches both to the
+Allure report.
 """
 
+import logging
+from collections.abc import Generator
+from pathlib import Path
 from typing import Any
 
+import allure
 import pytest
 from playwright.sync_api import BrowserContext, expect
 
 from config.settings import Settings, get_settings
+
+PROJECT_LOGGER = "ebay"
+"""Parent logger of the project's modules; its level comes from the ``log_level`` setting."""
+
+PLAYWRIGHT_TRACE_TYPE = "application/vnd.allure.playwright-trace"
+"""Allure 3 content type that opens an attached trace.zip in the Playwright trace viewer."""
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Set the project logger to the configured level before tests are collected.
+
+    pytest captures the records for each test, and Allure attaches them as the
+    test's ``log``.
+    """
+    logging.getLogger(PROJECT_LOGGER).setLevel(get_settings().log_level)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item: pytest.Item) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """Attach the screenshot and trace that pytest-playwright kept for a failed test.
+
+    pytest-playwright saves them while it builds the teardown report and lists them
+    in ``report.user_properties``, with paths relative to the folder pytest was
+    started from.
+    """
+    report = yield
+    if report.when == "teardown":
+        start_dir = item.config.invocation_params.dir
+        for kind, path in report.user_properties:
+            file = Path(start_dir, path)
+            if kind == "playwright_screenshot":
+                allure.attach.file(file, name="Screenshot on failure", attachment_type=allure.attachment_type.PNG)
+            elif kind == "playwright_trace":
+                allure.attach.file(file, name="Playwright trace", attachment_type=PLAYWRIGHT_TRACE_TYPE, extension="zip")
+    return report
 
 
 @pytest.fixture(scope="session")

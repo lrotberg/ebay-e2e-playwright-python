@@ -95,3 +95,11 @@ Every branch adds its own decisions to this file in the same pull request.
 - **Raised by:** Lior: "You defined the data in the same file where it is tested?"
 - **Decision:** unit test cases stay in `parametrize` tables next to their assertions. The data for the eBay flow (what to search, price caps, counts) stays in `data/shopping_scenarios.yaml`.
 - **Why:** they are different kinds of data. Business data is changed by testers without touching code, which is what the brief means by data-driven. A unit test's cases are the test's own specification and change only when a code rule changes, so they read best next to the check.
+
+## Test harness
+
+### 15. Failure screenshot and trace are attached by a report hook, not by a fixture
+- **Raised by:** Lior: "Does that mean the trace doesn't appear in the Allure report on failure?" Using a hook rather than a fixture: Claude proposal, from what step 2 turned up.
+- **Decision:** pytest-playwright keeps a screenshot and a trace only for failed tests (`--screenshot=only-on-failure`, `--tracing=retain-on-failure`). A `pytest_runtest_makereport` hook in `tests/conftest.py` attaches both to the Allure report. The trace is attached with Allure 3's Playwright trace type, so the report opens it in the Playwright trace viewer.
+- **Why:** the plan was to attach the files when a fixture closes. But pytest-playwright moves them into `test-results/` only while it writes the test's last report, after every fixture has closed, so a fixture would find nothing. The hook runs right after that point and reads the file list the plugin publishes for reporters, so it never has to guess a path.
+- **Rejected:** attaching from fixture teardown (the files are not there yet), and taking our own screenshot and trace in a fixture (repeats what the plugin already does). Recording a trace for every test: big files, and a passing test needs only its log.
