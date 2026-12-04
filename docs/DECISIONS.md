@@ -240,3 +240,7 @@ Every branch adds its own decisions to this file in the same pull request.
 - **Raised by:** Claude: the reviewers may not run the tests, and the brief asks for a run report in the README.
 - **Decision:** `npm run report:docs` builds the report from `allurerc.docs.mjs` as a single self-contained HTML file in `docs/report/` (about 7 MB), grouped by feature and without history. The README embeds two screenshots of it (the overview and the cart check) and a table of each test's run time.
 - **Rejected:** committing the regular multi-file report: it needs a local server to open. GitHub Pages: not available for this private repository on a free plan.
+
+### 30. A short README up front, the full one in README_FULL.md
+- **Raised by:** Lior: "The README is very long, make a short version with the main points the main file, and name the existing one FULL or LONG."
+- **Decision:** `README.md` keeps the main points (the brief's functions, how to run, the sample report, the architecture, the assumptions) and links to `README_FULL.md`, the previous README, for the details. Both link to `ReadMeAIBugs.md`.
