@@ -78,7 +78,7 @@ Every branch adds its own decisions to this file in the same pull request.
 
 ### 12. Money is `Decimal` in whole cents
 - **Raised by:** Lior: "What happens with a max price like 20.123456789 or 10.000001? Or near zero, like 0.111111?"
-- **Decision:** `max_price` is stored as a `Decimal` with exactly 2 decimal places. Extra decimals are rounded down with a warning (`20.123456789` → `20.12`). Anything under `0.01` after rounding is rejected. Whole cents is an assumption that holds for USD, the pinned currency.
+- **Decision:** `max_price` is stored as a `Decimal` with exactly 2 decimal places. Extra decimals are rounded down with a warning (`20.123456789` → `20.12`). Anything under `0.01` after rounding is rejected. Whole cents is an assumption that holds for the currencies eBay shows us (USD, ILS). This entry first said USD was the pinned currency; the brief never asked for that, see decision 18.
 - **Why:** a float cannot hold every amount exactly (`0.1 + 0.2 <= 0.3` is `False`), and the cart check compares money. Rounding down changes nothing in practice: a price in whole cents is at or under `20.123…` exactly when it is at or under `20.12`.
 - **Rejected:** float with a tolerance, which can hide real errors; rejecting extra decimals, when rounding down gives the same result.
 - **Note:** a cap like `0.11` is valid. The search will probably find no items, and the brief says an empty result is valid.
@@ -115,3 +115,93 @@ Every branch adds its own decisions to this file in the same pull request.
 - **Decision:** pytest-playwright keeps a screenshot and a trace only for failed tests (`--screenshot=only-on-failure`, `--tracing=retain-on-failure`). A `pytest_runtest_makereport` hook in `tests/conftest.py` attaches both to the Allure report. The trace is attached with Allure 3's Playwright trace type, so the report opens it in the Playwright trace viewer.
 - **Why:** the plan was to attach the files when a fixture closes. But pytest-playwright moves them into `test-results/` only while it writes the test's last report, after every fixture has closed, so a fixture would find nothing. The hook runs right after that point and reads the file list the plugin publishes for reporters, so it never has to guess a path.
 - **Rejected:** attaching from fixture teardown (the files are not there yet), and taking our own screenshot and trace in a fixture (repeats what the plugin already does). Recording a trace for every test: big files, and a passing test needs only its log.
+
+## Search
+
+### 18. Prices are compared in the currency eBay displays
+- **Raised by:** Lior: "I don't see the document say which currency to use. Where did you see that dollars were asked for?" The brief names no currency. Claude had assumed dollars and was wrong. Lior then found eBay's "Convert prices to ILS" option, which led to the option rejected last below.
+- **Decision:** `max_price` and the cart budget are in the currency eBay displays to the machine running the tests, with eBay's price conversion left on, as it is by default. The price parser reads the currency together with the amount. The search never compares prices across currencies: a price in a different currency from the rest of the page fails with a clear message. The log and the Allure report state which currency the run used, and the README lists it as an assumption.
+- **Why:**
+  - The brief gives currency as an example of an assumption to document ("Limitations/assumptions (e.g. Login Stub/Guest, currency)").
+  - eBay converts every price to one currency, which it picks from the country the connection comes from: ILS from Israel, even with the browser set to English (en-US). Its "Ship to: United States" setting changed which items appear, but not the currency.
+  - With conversion on, every price on the page and the page's price filter use the same currency, so prices can be compared and the filter can be used, as the brief asks.
+- **Rejected:**
+  - Naming a currency in each scenario and failing when eBay shows another: every local run would fail, or a US CI runner would.
+  - Converting at an exchange rate: it depends on live rates, and the amounts would no longer be the ones eBay shows.
+  - Forcing a US connection (VPN or proxy): outside the assignment.
+  - Turning conversion off (View → Customize → "Convert prices to ILS"), found by Lior. Checked on the live site:
+    - Prices then appear in each seller's own currency, not in dollars. In 60 results: about 25 in $, about 30 in GBP, and a few in C $, AU $ and EUR. Adding the "Item location: US only" filter still left 4–6 items in GBP on each page.
+    - The price filter stays in ILS ("Maximum Value in ILS"), so a cap in dollars cannot be typed into it without converting.
+    - The setting is kept in a cookie and works only in list view: switching to gallery view converts the prices again. Every run would need extra setup steps before the search, and a runner in the US would get dollars anyway.
+- **Consequence:** the same `max_price` means shekels on a run from Israel and dollars on a runner in the US. The report shows which. The unused `currency: USD` setting was removed, and decision 12 was corrected.
+
+### 19. Locators anchor on attributes with meaning, not on styling classes
+- **Raised by:** Lior: "I'm fairly sure there are shorter and better XPaths," and "Why aren't these better: `//input[@id='gh-ac']`, `//li[contains(@class,'s-card')]`, `//a[contains(@class,'pagination__next')]`?" Lior chose the longer item-card XPath.
+- **Decision:** each locator anchors on an attribute that says what the element is (`name`, `type`, `aria-label`, `data-…`). A styling class is used only when there is nothing else. Checked on eBay's live search page in December 2026:
+
+  | Element | XPath |
+  |---|---|
+  | Search box | `//input[@name='_nkw']` |
+  | Real item card | `//li[contains(.//a/@href, concat('/itm/', @data-listingid))]` (replaced by decision 20) |
+  | Next page | `//a[@type='next']` |
+  | Max price box | `//input[starts-with(@aria-label,'Maximum Value')][@type='text']` |
+  | Price in a card | `.//span[contains(@class,'s-card__price')]` (no attribute with meaning exists) |
+
+- **Why:**
+  - Class names style the page, and they change in redesigns. eBay recently renamed `s-item` to `s-card` on this very element, which broke code built on the old class.
+  - `@class='x'` matches only when x is the element's only class. On these elements it found nothing. `contains(@class,'x')` also matches longer classes (`s-card` matches `s-card--vertical`).
+  - The search box name `_nkw` is the query parameter the server reads, and it appears in every search address, so it is unlikely to change.
+  - The max-price XPath uses `starts-with`, so it works whatever currency the label names ("in ILS", "in USD").
+  - The longer card XPath keeps a card only when its link contains its own listing number. That drops eBay's two hidden "Shop on eBay" placeholders (they link to `/itm/123456`) inside the locator, instead of in a separate check in code.
+- **Rejected:**
+  - `//input[@id='gh-ac']`: it works and is nearly as good. `_nkw` was chosen because an internal header id is more likely to change than the name the server reads.
+  - `//li[contains(@class,'s-card')]`: it is tied to a styling class and also picks up the 2 placeholders.
+  - `//a[contains(@class,'pagination__next')]`: it works. `@type='next'` is shorter and describes what the link does.
+  - `//li[@data-listingid]` plus a placeholder check in code: shorter, but it splits one rule across two places.
+
+### 20. Exact matches by default, with a switch for all results; the card locator is built from named pieces
+- **Raised by:** Lior: "This locator is too complicated. Is there no way to improve it, to find the right items another way, or to remove the irrelevant ones somehow?" and "I want an option to search without exact match too, so both are possible."
+- **Found on the live site:**
+  - For a rare query eBay showed "22 results" but 78 cards: 22 exact matches, then a divider row, "Results matching fewer words", then 55 items that match only some of the words.
+  - The cards after the divider carry no marker of their own: same classes, same attributes. URL parameters (`_in_kw`, `LH_TitleDesc`) did not remove them either. Only their position after the divider tells them apart.
+  - The hidden "Shop on eBay" placeholders are not in the results list at all; they sit in a separate container.
+- **Decision:** the search collects exact matches only by default. `exact_match=False` collects everything eBay shows, divider or not. The locators are built from short named pieces:
+
+  | Piece | XPath |
+  |---|---|
+  | Results list | `//ul[contains(@class,'srp-results')]` |
+  | Item card (all results) | results list + `/li[@data-listingid]` |
+  | "Fewer words" divider | `li[contains(@class,'REWRITE_START')]` |
+  | Exact-match card | item card + `[not(preceding-sibling::` divider `)]` |
+  | Results heading | `//h1[contains(@class,'count-heading')]` |
+  | Price filter button | `//button[@title='Submit price range']` |
+
+- **Why:**
+  - Items that do not match the query look wrong in the report. With a price cap it is worse: when the exact matches cost too much, cheap unrelated items would take their place. The brief accepts returning fewer than `limit`.
+  - Named pieces read as a sentence ("an item card in the results list that does not come after the fewer-words divider"), and each can be checked on its own.
+  - Taking cards from the results list drops the placeholders without the `concat` rule of decision 19.
+  - The divider's class names what it marks (the start of eBay's rewritten query), so it is a fair exception to decision 19.
+  - Other findings: pressing Enter in the max-price box does nothing, so the filter is submitted with its button. A search with no results still shows the heading ("0 results for…"), so the page waits for the heading rather than for a card. On the last page the Next link turns into a disabled button, so `//a[@type='next']` exists only when there is a next page.
+- **Rejected:**
+  - Reading the rows in order and stopping at the divider in code: shorter XPaths, but one rule split across two places, as decision 19 rejected.
+  - Cutting the list at the count in the heading: the heading says "2,400,000+" for large searches and does not work across pages.
+  - Only one of the two modes: Lior wanted both available.
+
+### 21. Buy It Now items only; the page waits for its scripts before typing
+- **Raised by:** Lior: "Drop auctions altogether, they are not relevant to us now." The timing fix: Claude proposal, from a failed check run.
+- **Decision:** right after the search, the results switch to eBay's "Buy It Now" format (`(//a[contains(@href,'LH_BIN=1')])[1]`, the format tab). Loading a results page waits for the page's scripts as well as for the heading, and the price filter's button must be enabled before it is clicked.
+- **Why:**
+  - An auction card shows the current bid and sometimes a second, Buy It Now price. A pure auction has no "Add to cart" button, so the cart step could not use it. In a "shoes" search 8 of 60 cards were auctions; after the filter, none were.
+  - `LH_BIN` is the parameter the server reads, like `_nkw`, so it is a stable anchor.
+  - Typing the max price right after the heading appeared left the button disabled in 1 of 3 tries; after waiting for the page to finish loading it worked 3 of 3.
+- **Rejected:** handling auctions in code (spotting "bids" in the card text, choosing between two prices): more logic, for items the flow cannot buy.
+
+### 22. A price range counts by its highest price; the selection rules live in their own class
+- **Raised by:** Lior chose the range rule (option 1). The split into `ItemCollector`: Claude proposal.
+- **Decision:** an item is kept only when its highest price is ≤ `max_price`, because the cart step picks variants at random. All prices must share one currency, otherwise `CurrencyMismatchError`. Cards with no link or an unreadable price, and repeated URLs, are skipped with a log line. `ItemCollector` holds these rules and has unit tests; `SearchService` only walks the pages.
+- **Rejected:** keeping a range by its lowest price (a random variant could break the budget); failing the whole search on one unreadable price.
+
+### 23. eBay's ship-to popup is closed by a Playwright locator handler
+- **Raised by:** Claude, from failed runs: about 1 run in 2 failed on the price filter click.
+- **Decision:** eBay opens an "Are you shipping to…?" modal at random moments, and it catches every click. `ShipToDialog` registers `page.add_locator_handler`, which closes it before any action it blocks. `HomePage.open()` arms it, since every flow starts there. Afterwards, 3 runs in a row passed (15 of 15 tests).
+- **Rejected:** retrying failed steps (hides the cause); confirming the address (changes eBay's shipping state for the rest of the run).

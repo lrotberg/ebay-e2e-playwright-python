@@ -29,7 +29,8 @@ class ShoppingScenario:
     Attributes:
         name: Short unique identifier, used as the pytest test id. Non-empty text.
         query: Text typed into the eBay search box. Non-empty text.
-        max_price: Highest accepted item price, in the configured currency.
+        max_price: Highest accepted item price, in the currency eBay displays to
+            the machine running the tests (it depends on the country, not on a setting).
             A ``Decimal`` with 2 decimal places, at least ``0.01``.
         limit: Most items to collect and add to the cart. A whole number, at least 1.
 
