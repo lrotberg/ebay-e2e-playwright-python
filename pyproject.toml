@@ -8,6 +8,11 @@ addopts = [
     "--alluredir=allure-results",
     "--clean-alluredir",
 ]
+filterwarnings = [
+    # pytest-playwright 0.10.0 defines its 'base_url' fixture as an instance method,
+    # which pytest 9.2 deprecates. Not our code; remove once the plugin fixes it.
+    "ignore:Session-scoped fixtures defined as instance methods are deprecated:pytest.PytestRemovedIn10Warning",
+]
 markers = [
     "e2e: end-to-end tests that drive a real browser against eBay",
     "unit: fast tests that run without a browser",
