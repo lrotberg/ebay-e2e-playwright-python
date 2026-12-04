@@ -235,3 +235,8 @@ Every branch adds its own decisions to this file in the same pull request.
 - **Raised by:** Lior: "The unit tests (and the smoke test) are there to check the code; the tests we were asked for are the E2E tests", and that should be the default.
 - **Decision:** the smoke test gets its own `smoke` marker, so `e2e` means only the requested scenarios. `npm test` runs `-m e2e`; `npm run test:all` runs everything. The README states the purpose of each kind and the run time (about 5 minutes for E2E, about 2 seconds for unit).
 - **Rejected:** `-m e2e` in pytest's `addopts`: then `pytest tests/unit` would quietly select nothing.
+
+### 29. A sample report is committed as one HTML file, with screenshots in the README
+- **Raised by:** Claude: the reviewers may not run the tests, and the brief asks for a run report in the README.
+- **Decision:** `npm run report:docs` builds the report from `allurerc.docs.mjs` as a single self-contained HTML file in `docs/report/` (about 7 MB), grouped by feature and without history. The README embeds two screenshots of it (the overview and the cart check) and a table of each test's run time.
+- **Rejected:** committing the regular multi-file report: it needs a local server to open. GitHub Pages: not available for this private repository on a free plan.

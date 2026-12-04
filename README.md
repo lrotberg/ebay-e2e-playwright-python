@@ -66,11 +66,24 @@ Keep the virtual environment active when you use the `npm` scripts below: they c
 
 | Command | Runs | Time |
 |---|---|---|
-| `npm test` | **The E2E scenarios** (`-m e2e`): what the brief asks for. The default. | about 5 minutes |
-| `npm run test:all` | Everything: the E2E scenarios, the smoke test and the unit tests | about 5 minutes |
-| `python -m pytest -m unit` | The unit tests only | about 2 seconds |
+| `npm test` | **The E2E scenarios** (`-m e2e`): what the brief asks for. The default. | 4 min 40 s |
+| `npm run test:all` | Everything: the E2E scenarios, the smoke test and the unit tests | about 5 min |
+| `python -m pytest -m unit` | The unit tests only | about 2 s |
 
-> **Run time.** The E2E tests drive the live eBay site in a visible browser, one test after another. On the development laptop the 7 E2E tests took about 5 minutes. Most of it is the two full-flow tests (search, add up to 5 items, open the cart), about a minute each. The unit tests take about 2 seconds, so `test:all` costs about the same as `test`.
+> **Run time.** The E2E tests drive the live eBay site in a visible browser, one test after another, so a run takes minutes. The times below are from the run behind the [sample report](#sample-report), on the development laptop. eBay's response time changes from run to run, so expect some difference.
+>
+> | E2E test | Time |
+> |---|---|
+> | Full flow, `shoes-under-220` (5 items) | 1 min 24 s |
+> | Full flow, `wireless-mouse-under-30` (3 items) | 47 s |
+> | Search continues to page 2 (61 items) | 34 s |
+> | Item with variants added to the cart | 33 s |
+> | Search, `shoes-under-220` | 27 s |
+> | Search, `wireless-mouse-under-30` | 18 s |
+> | Search with 0 results | 10 s |
+> | **Whole run**, including opening and closing the browser | **4 min 40 s** |
+>
+> The unit tests take about 2 seconds, so `test:all` costs about the same as `test`.
 
 Other ways to run:
 
@@ -126,7 +139,19 @@ What each test shows in the report:
   - "Cart (full page)", the whole cart page.
 - **On failure:** a screenshot and a Playwright trace. The trace opens in the Playwright trace viewer from the report. A passing test keeps no trace.
 
-Things to know about the report:
+### Sample report
+
+[docs/report/index.html](docs/report/index.html) is the report of one full E2E run (December 4, 2026, 7 tests, all passed), built as a single self-contained file. GitHub shows HTML files as source code, so **download the file and open it in a browser**. It needs no server and no install. To rebuild it from your own run: `npm test`, then `npm run report:docs`.
+
+The overview, with the tests grouped by feature:
+
+![Report overview](docs/images/report-overview.png)
+
+The cart check step of the `wireless-mouse-under-30` flow: the order summary screenshot and the "Cart check" text. In this run, shipping took eBay's Subtotal (ILS 118.29) over the budget (ILS 90.00); the items total (ILS 67.61) is within it.
+
+![Cart check in the report](docs/images/report-cart-check.png)
+
+### Things to know about the report
 
 - **It shows the last pytest run only.** Each run empties `allure-results` first. After `python -m pytest -m unit`, the report holds only the unit tests. Build the report right after the run you want to see.
 - **Trends** (the "Charts" section and each test's "History" tab) come from `history.jsonl`. It gets one entry each time the report is **built**, not each time pytest runs.
@@ -202,7 +227,7 @@ A profile only tunes a run. The code never branches on its name, so a local run 
 
 - **Guest, no sign-in.** Authentication is a stub (`GuestAuthenticator`) behind an `Authenticator` interface, as the brief allows. A guest can search and fill a cart. Each test gets a new browser context, so its cart starts empty.
 - **Currency: the one eBay displays.** eBay picks the currency from the country the tests run from: ILS from Israel, USD from the US. `max_price` is read in that currency, so the same YAML means ILS 220 in Israel and USD 220 in the US. If prices on a page come in more than one currency, the search fails with a clear error rather than compare them. The currency is logged. See decision 18.
-- **The cart check compares the items total, not eBay's "Subtotal".** The brief says to read "the subtotal/total as shown on the site" and to compare it with `budgetPerItem × itemsCount`. The budget is per item, and eBay's Subtotal adds shipping, which the search never capped. So the check uses the cart's "Items (n)" line, which eBay also shows. In one run 3 mice cost ILS 74.41 against a budget of ILS 90, and shipping took the Subtotal to ILS 99.75. Shipping and the Subtotal are still shown in the report's "Cart check". See decision 24.
+- **The cart check compares the items total, not eBay's "Subtotal".** The brief says to read "the subtotal/total as shown on the site" and to compare it with `budgetPerItem × itemsCount`. The budget is per item, and eBay's Subtotal adds shipping, which the search never capped. So the check uses the cart's "Items (n)" line, which eBay also shows. In the [sample report](#sample-report) 3 mice cost ILS 67.61 against a budget of ILS 90.00, and shipping took the Subtotal to ILS 118.29. Shipping and the Subtotal are still shown in the report's "Cart check". See decision 24.
 - **A price range counts by its highest price.** An item listed as "ILS 120 to ILS 260" has variants at different prices. Variants are chosen at random, so the item is kept only if every variant fits. See decision 22.
 - **Buy It Now items only.** Auctions cannot be added to the cart. The search switches to eBay's Buy It Now filter. See decision 21.
 - **Exact matches only, by default.** Items eBay lists under "Results matching fewer words" are skipped. `search_items_by_name_under_price(..., exact_match=False)` keeps them. See decision 20.
