@@ -142,7 +142,7 @@ Every branch adds its own decisions to this file in the same pull request.
   | Element | XPath |
   |---|---|
   | Search box | `//input[@name='_nkw']` |
-  | Real item card | `//li[contains(.//a/@href, concat('/itm/', @data-listingid))]` |
+  | Real item card | `//li[contains(.//a/@href, concat('/itm/', @data-listingid))]` (replaced by decision 20) |
   | Next page | `//a[@type='next']` |
   | Max price box | `//input[starts-with(@aria-label,'Maximum Value')][@type='text']` |
   | Price in a card | `.//span[contains(@class,'s-card__price')]` (no attribute with meaning exists) |
@@ -158,3 +158,40 @@ Every branch adds its own decisions to this file in the same pull request.
   - `//li[contains(@class,'s-card')]`: it is tied to a styling class and also picks up the 2 placeholders.
   - `//a[contains(@class,'pagination__next')]`: it works. `@type='next'` is shorter and describes what the link does.
   - `//li[@data-listingid]` plus a placeholder check in code: shorter, but it splits one rule across two places.
+
+### 20. Exact matches by default, with a switch for all results; the card locator is built from named pieces
+- **Raised by:** Lior: "This locator is too complicated. Is there no way to improve it, to find the right items another way, or to remove the irrelevant ones somehow?" and "I want an option to search without exact match too, so both are possible."
+- **Found on the live site:**
+  - For a rare query eBay showed "22 results" but 78 cards: 22 exact matches, then a divider row, "Results matching fewer words", then 55 items that match only some of the words.
+  - The cards after the divider carry no marker of their own: same classes, same attributes. URL parameters (`_in_kw`, `LH_TitleDesc`) did not remove them either. Only their position after the divider tells them apart.
+  - The hidden "Shop on eBay" placeholders are not in the results list at all; they sit in a separate container.
+- **Decision:** the search collects exact matches only by default. `exact_match=False` collects everything eBay shows, divider or not. The locators are built from short named pieces:
+
+  | Piece | XPath |
+  |---|---|
+  | Results list | `//ul[contains(@class,'srp-results')]` |
+  | Item card (all results) | results list + `/li[@data-listingid]` |
+  | "Fewer words" divider | `li[contains(@class,'REWRITE_START')]` |
+  | Exact-match card | item card + `[not(preceding-sibling::` divider `)]` |
+  | Results heading | `//h1[contains(@class,'count-heading')]` |
+  | Price filter button | `//button[@title='Submit price range']` |
+
+- **Why:**
+  - Items that do not match the query look wrong in the report. With a price cap it is worse: when the exact matches cost too much, cheap unrelated items would take their place. The brief accepts returning fewer than `limit`.
+  - Named pieces read as a sentence ("an item card in the results list that does not come after the fewer-words divider"), and each can be checked on its own.
+  - Taking cards from the results list drops the placeholders without the `concat` rule of decision 19.
+  - The divider's class names what it marks (the start of eBay's rewritten query), so it is a fair exception to decision 19.
+  - Other findings: pressing Enter in the max-price box does nothing, so the filter is submitted with its button. A search with no results still shows the heading ("0 results for…"), so the page waits for the heading rather than for a card. On the last page the Next link turns into a disabled button, so `//a[@type='next']` exists only when there is a next page.
+- **Rejected:**
+  - Reading the rows in order and stopping at the divider in code: shorter XPaths, but one rule split across two places, as decision 19 rejected.
+  - Cutting the list at the count in the heading: the heading says "2,400,000+" for large searches and does not work across pages.
+  - Only one of the two modes: Lior wanted both available.
+
+### 21. Buy It Now items only; the page waits for its scripts before typing
+- **Raised by:** Lior: "Drop auctions altogether, they are not relevant to us now." The timing fix: Claude proposal, from a failed check run.
+- **Decision:** right after the search, the results switch to eBay's "Buy It Now" format (`(//a[contains(@href,'LH_BIN=1')])[1]`, the format tab). Loading a results page waits for the page's scripts as well as for the heading, and the price filter's button must be enabled before it is clicked.
+- **Why:**
+  - An auction card shows the current bid and sometimes a second, Buy It Now price. A pure auction has no "Add to cart" button, so the cart step could not use it. In a "shoes" search 8 of 60 cards were auctions; after the filter, none were.
+  - `LH_BIN` is the parameter the server reads, like `_nkw`, so it is a stable anchor.
+  - Typing the max price right after the heading appeared left the button disabled in 1 of 3 tries; after waiting for the page to finish loading it worked 3 of 3.
+- **Rejected:** handling auctions in code (spotting "bids" in the card text, choosing between two prices): more logic, for items the flow cannot buy.
