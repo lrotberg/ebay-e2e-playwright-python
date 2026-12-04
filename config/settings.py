@@ -51,8 +51,6 @@ class Settings:
         slow_mo: Delay in milliseconds added to every browser action.
         timeout_ms: Default timeout for locator actions and assertions.
         navigation_timeout_ms: Timeout for page loads and navigations.
-        viewport_width: Browser viewport width in pixels.
-        viewport_height: Browser viewport height in pixels.
         max_pages: Most result pages the search may walk through.
         log_level: Python logging level name.
     """
@@ -64,15 +62,13 @@ class Settings:
     slow_mo: int = 0
     timeout_ms: int = 10_000
     navigation_timeout_ms: int = 30_000
-    viewport_width: int = 1440
-    viewport_height: int = 900
     max_pages: int = 5
     log_level: str = "INFO"
 
     def __post_init__(self) -> None:
         """Normalize the log level to upper case, then reject values that would make a run meaningless."""
         object.__setattr__(self, "log_level", self.log_level.upper())
-        for name in ("timeout_ms", "navigation_timeout_ms", "viewport_width", "viewport_height", "max_pages"):
+        for name in ("timeout_ms", "navigation_timeout_ms", "max_pages"):
             if getattr(self, name) <= 0:
                 raise SettingsError(f"{name} must be positive, got {getattr(self, name)}")
         if self.slow_mo < 0:

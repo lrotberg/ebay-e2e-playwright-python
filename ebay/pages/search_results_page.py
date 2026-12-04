@@ -70,18 +70,18 @@ class SearchResultsPage(BasePage):
         """Whether the page offers the min/max price filter."""
         return self._xpath(self._MAX_PRICE_BOX).count() > 0
 
-    @allure.step("Filter prices up to {max_price}")
     def apply_max_price(self, max_price: Decimal) -> None:
         """Type ``max_price`` into the filter's max box and submit it.
 
         Args:
             max_price: Highest price, in the currency the page displays.
         """
-        self._xpath(self._MAX_PRICE_BOX).fill(str(max_price))
-        button = self._xpath(self._PRICE_FILTER_BUTTON)
-        expect(button).to_be_enabled()
-        self._click_and_wait_for_new_address(button)
-        self.wait_until_loaded()
+        with allure.step(f"Filter prices up to {max_price}"):
+            self._xpath(self._MAX_PRICE_BOX).fill(str(max_price))
+            button = self._xpath(self._PRICE_FILTER_BUTTON)
+            expect(button).to_be_enabled()
+            self._click_and_wait_for_new_address(button)
+            self.wait_until_loaded()
 
     @allure.step("Read the result cards (exact matches only: {exact_match})")
     def read_results(self, exact_match: bool = True) -> list[SearchResult]:

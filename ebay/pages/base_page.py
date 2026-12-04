@@ -1,5 +1,6 @@
 """The base page: what every page object shares."""
 
+import allure
 from playwright.sync_api import Locator, Page
 
 
@@ -33,3 +34,12 @@ class BasePage:
         old_url = self.page.url
         target.click()
         self.page.wait_for_url(lambda url: url != old_url)
+
+    def attach_screenshot(self, name: str, full_page: bool = False) -> None:
+        """Attach a screenshot to the Allure report.
+
+        Args:
+            name: Title of the attachment in the report.
+            full_page: Capture the whole scrollable page, not only the visible part.
+        """
+        allure.attach(self.page.screenshot(full_page=full_page), name=name, attachment_type=allure.attachment_type.PNG)

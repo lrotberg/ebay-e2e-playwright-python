@@ -2,7 +2,7 @@
 
 pytest-playwright provides the ``browser``, ``context`` and ``page`` fixtures. The
 fixtures here feed them the active profile's settings, so every test gets the same
-locale, viewport, timeouts and headed or headless mode.
+locale, maximized window, timeouts and headed or headless mode.
 
 When a browser test fails, pytest-playwright keeps a screenshot and a trace
 (``--screenshot=only-on-failure`` and ``--tracing=retain-on-failure`` in
@@ -67,28 +67,30 @@ def settings() -> Settings:
 def browser_type_launch_args(
     browser_type_launch_args: dict[str, Any], pytestconfig: pytest.Config, settings: Settings
 ) -> dict[str, Any]:
-    """Launch the browser headed or headless, and with ``slow_mo``, as the settings say.
+    """Launch the browser maximized, headed or headless, and with ``slow_mo``, as the settings say.
 
     The ``--headed`` command-line flag still forces a visible browser.
     eBay answers a headless browser with 403, so both profiles run headed; CI uses
     a virtual display (``xvfb-run``).
     """
     headless = settings.headless and not pytestconfig.getoption("headed")
-    return {**browser_type_launch_args, "headless": headless, "slow_mo": settings.slow_mo}
+    args = [*browser_type_launch_args.get("args", []), "--start-maximized"]
+    return {**browser_type_launch_args, "headless": headless, "slow_mo": settings.slow_mo, "args": args}
 
 
 @pytest.fixture(scope="session")
 def browser_context_args(browser_context_args: dict[str, Any], settings: Settings) -> dict[str, Any]:
-    """Open every browser context with the configured base URL, locale and viewport.
+    """Open every browser context with the configured base URL and locale, filling the maximized window.
 
-    The locale is pinned so labels render in one language. It does not set the
-    currency: eBay picks that from the country the tests run from.
+    ``no_viewport`` lets the page take the window's size instead of a fixed one
+    (decision 27). The locale is pinned so labels render in one language. It does
+    not set the currency: eBay picks that from the country the tests run from.
     """
     return {
         **browser_context_args,
         "base_url": settings.base_url,
         "locale": settings.locale,
-        "viewport": {"width": settings.viewport_width, "height": settings.viewport_height},
+        "no_viewport": True,
     }
 
 
