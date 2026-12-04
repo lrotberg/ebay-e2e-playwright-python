@@ -3,9 +3,10 @@
 # Fields:
 #   name       unique text, used as the test id
 #   query      text typed into the eBay search box
-#   max_price  a price in whole cents (USD): at least 0.01, at most 2 decimal places
+#   max_price  a price in whole cents: at least 0.01, at most 2 decimal places
 #              (220, 29.99). It is the price cap per item and the per-item budget
-#              for the cart check.
+#              for the cart check. It is in the currency eBay displays, which eBay
+#              picks from the country the tests run from (ILS in Israel, USD in the US).
 #   limit      a count: a whole number of at least 1 (no decimals). Optional, default 5.
 #
 # Lenient input is accepted with a warning in the log:

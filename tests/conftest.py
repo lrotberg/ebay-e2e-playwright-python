@@ -81,7 +81,8 @@ def browser_type_launch_args(
 def browser_context_args(browser_context_args: dict[str, Any], settings: Settings) -> dict[str, Any]:
     """Open every browser context with the configured base URL, locale and viewport.
 
-    The locale is pinned so prices and labels render in one language and currency.
+    The locale is pinned so labels render in one language. It does not set the
+    currency: eBay picks that from the country the tests run from.
     """
     return {
         **browser_context_args,

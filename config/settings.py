@@ -47,7 +47,6 @@ class Settings:
         profile: Name of the active profile. Shown in the report, never branched on.
         base_url: eBay home page the flow starts from.
         locale: Browser locale. Pinned so prices and labels render in one language.
-        currency: Currency the prices are expected in, as an ISO 4217 code.
         headless: Run the browser without a window.
         slow_mo: Delay in milliseconds added to every browser action.
         timeout_ms: Default timeout for locator actions and assertions.
@@ -61,7 +60,6 @@ class Settings:
     profile: str = DEFAULT_PROFILE
     base_url: str = "https://www.ebay.com"
     locale: str = "en-US"
-    currency: str = "USD"
     headless: bool = True
     slow_mo: int = 0
     timeout_ms: int = 10_000

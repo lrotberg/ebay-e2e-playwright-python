@@ -8,7 +8,7 @@ compares money.
 from decimal import Decimal
 
 CENT = Decimal("0.01")
-"""The smallest price step. Prices are in whole cents, which holds for the pinned currency (USD)."""
+"""The smallest price step. Prices are in whole cents, which holds for the currencies eBay shows us (USD, ILS)."""
 
 
 def to_decimal(value: object) -> Decimal | None:
