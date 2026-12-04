@@ -195,3 +195,13 @@ Every branch adds its own decisions to this file in the same pull request.
   - `LH_BIN` is the parameter the server reads, like `_nkw`, so it is a stable anchor.
   - Typing the max price right after the heading appeared left the button disabled in 1 of 3 tries; after waiting for the page to finish loading it worked 3 of 3.
 - **Rejected:** handling auctions in code (spotting "bids" in the card text, choosing between two prices): more logic, for items the flow cannot buy.
+
+### 22. A price range counts by its highest price; the selection rules live in their own class
+- **Raised by:** Lior chose the range rule (option 1). The split into `ItemCollector`: Claude proposal.
+- **Decision:** an item is kept only when its highest price is ≤ `max_price`, because the cart step picks variants at random. All prices must share one currency, otherwise `CurrencyMismatchError`. Cards with no link or an unreadable price, and repeated URLs, are skipped with a log line. `ItemCollector` holds these rules and has unit tests; `SearchService` only walks the pages.
+- **Rejected:** keeping a range by its lowest price (a random variant could break the budget); failing the whole search on one unreadable price.
+
+### 23. eBay's ship-to popup is closed by a Playwright locator handler
+- **Raised by:** Claude, from failed runs: about 1 run in 2 failed on the price filter click.
+- **Decision:** eBay opens an "Are you shipping to…?" modal at random moments, and it catches every click. `ShipToDialog` registers `page.add_locator_handler`, which closes it before any action it blocks. `HomePage.open()` arms it, since every flow starts there. Afterwards, 3 runs in a row passed (15 of 15 tests).
+- **Rejected:** retrying failed steps (hides the cause); confirming the address (changes eBay's shipping state for the rest of the run).

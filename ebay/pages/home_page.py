@@ -4,6 +4,7 @@ import allure
 
 from ebay.pages.base_page import BasePage
 from ebay.pages.search_results_page import SearchResultsPage
+from ebay.pages.ship_to_dialog import ShipToDialog
 
 
 class HomePage(BasePage):
@@ -20,9 +21,13 @@ class HomePage(BasePage):
     def open(self) -> "HomePage":
         """Go to the configured base URL.
 
+        Also arms the handler that closes eBay's ship-to popup for the rest of the
+        flow, since every flow starts here.
+
         Returns:
             This page, so calls can be chained.
         """
+        ShipToDialog(self.page).close_whenever_shown()
         self.page.goto("/")
         return self
 
