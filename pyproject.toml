@@ -16,6 +16,7 @@ filterwarnings = [
     "ignore:Session-scoped fixtures defined as instance methods are deprecated:pytest.PytestRemovedIn10Warning",
 ]
 markers = [
-    "e2e: end-to-end tests that drive a real browser against eBay",
-    "unit: fast tests that run without a browser",
+    "e2e: the requested end-to-end scenarios, driving a real browser against eBay",
+    "smoke: a quick check that the browser setup reaches eBay; tests the harness, not a scenario",
+    "unit: fast tests of the code's rules, without a browser",
 ]

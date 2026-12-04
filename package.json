@@ -1,10 +1,13 @@
 {
   "name": "ebay-e2e-playwright-python",
   "private": true,
-  "description": "Allure 3 report tooling for the Python Playwright test suite",
+  "description": "Run scripts and Allure 3 report tooling for the Python Playwright test suite",
   "scripts": {
+    "test": "python -m pytest -m e2e",
+    "test:all": "python -m pytest",
     "report": "allure generate --clean ./allure-results",
-    "report:open": "allure open --host 127.0.0.1"
+    "report:open": "allure open --host 127.0.0.1",
+    "report:docs": "allure generate --config allurerc.docs.mjs --clean ./allure-results"
   },
   "engines": {
     "node": ">=22.18.0"
